@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Energy Monitor</title>
+
+  <!-- Google Fonts: Orbitron + DM Mono + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Our stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ════════════════════════════════════════
+       LOADING SCREEN
+  ════════════════════════════════════════ -->
+  <div id="loader" class="loader">
+    <div class="loader-rings">
+      <div class="ring r1"></div>
+      <div class="ring r2"></div>
+      <div class="ring r3"></div>
+    </div>
+    <p class="loader-title">INITIALISING SYSTEM</p>
+    <p class="loader-sub">Connecting to ESP32 node&hellip;</p>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       MAIN DASHBOARD
+  ════════════════════════════════════════ -->
+  <div id="dashboard" class="dashboard hidden">
+
+    <!-- Ambient background -->
+    <div class="bg-grid"></div>
+    <div class="bg-orb orb-a"></div>
+    <div class="bg-orb orb-b"></div>
+
+    <!-- ─── HEADER ──────────────────────── -->
+    <header class="header">
+      <div class="hdr-left">
+        <div class="logo">
+          <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+            <polygon points="15,2 28,9 28,21 15,28 2,21 2,9"
+              stroke="var(--cyan)" stroke-width="1.5" fill="none" opacity=".7"/>
+            <polygon points="15,7 23,11.5 23,18.5 15,23 7,18.5 7,11.5"
+              stroke="var(--cyan)" stroke-width="1" fill="none" opacity=".3"/>
+            <circle cx="15" cy="15" r="3" fill="var(--cyan)" opacity=".9"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="hdr-title">Smart Energy Monitor</h1>
+          <p class="hdr-sub">Real-time system analytics &mdash; ESP32 Node</p>
+        </div>
+      </div>
+      <div class="hdr-right">
+        <div class="live-pill">
+          <span class="live-dot"></span>
+          <span>LIVE</span>
+        </div>
+        <span class="clock" id="clock">--:--:--</span>
+        <div class="conn-badge" id="connBadge">
+          <span class="conn-dot" id="connDot"></span>
+          <span id="connLabel">Connecting</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ─── ALERT BANNER ────────────────── -->
+    <div id="alertBanner" class="alert-banner hidden">
+      <div class="alert-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L2 20h20L12 2Z" stroke="currentColor"
+            stroke-width="2" stroke-linejoin="round"/>
+          <line x1="12" y1="9" x2="12" y2="14"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="12" cy="17.5" r="1.2" fill="currentColor"/>
+        </svg>
+      </div>
+      <div>
+        <strong class="alert-title">THRESHOLD EXCEEDED</strong>
+        <span class="alert-detail" id="alertDetail"></span>
+      </div>
+      <div class="alert-ring"></div>
+    </div>
+
+    <!-- ─── STATUS BAR ──────────────────── -->
+    <div class="status-bar">
+      <div class="status-pill" id="statusPill">
+        <span class="s-dot" id="sDot"></span>
+        <span id="sText">INITIALIZING</span>
+      </div>
+      <div class="status-meta">
+        <span>Node: <b>ESP32-DEVKIT</b></span>
+        <span class="sep">|</span>
+        <span>Poll: <b>2 s</b></span>
+        <span class="sep">|</span>
+        <span id="lastUpdate">Last update: &mdash;</span>
+      </div>
+    </div>
+
+    <!-- ─── METRIC CARDS ────────────────── -->
+    <section class="cards">
+
+      <!-- Temperature Card -->
+      <div class="card" id="cardTemp">
+        <div class="card-shine"></div>
+        <div class="card-head">
+          <div class="card-icon icon-cyan">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26A4.5 4.5 0 1 0 14 14.76Z"
+                stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span class="card-label">TEMPERATURE</span>
+        </div>
+        <div class="val-row">
+          <span class="val-num val-cyan" id="tempVal">--</span>
+          <span class="val-unit">°C</span>
+        </div>
+        <div class="bar-row">
+          <div class="bar-track">
+            <div class="bar-fill fill-cyan" id="tempBar"></div>
+          </div>
+          <span class="bar-cap">/ 50°C</span>
+        </div>
+        <canvas class="sparkline" id="sparkTemp" height="40"></canvas>
+        <div class="trend-line" id="tempTrend">&mdash;</div>
+      </div>
+
+      <!-- Current Card -->
+      <div class="card" id="cardCurrent">
+        <div class="card-shine"></div>
+        <div class="card-head">
+          <div class="card-icon icon-purple">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <polygon points="13,2 3,14 12,14 11,22 21,10 12,10 13,2"
+                stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="card-label">CURRENT</span>
+        </div>
+        <div class="val-row">
+          <span class="val-num val-purple" id="currentVal">--</span>
+          <span class="val-unit">A</span>
+        </div>
+        <div class="bar-row">
+          <div class="bar-track">
+            <div class="bar-fill fill-purple" id="currentBar"></div>
+          </div>
+          <span class="bar-cap">/ 5 A</span>
+        </div>
+        <canvas class="sparkline" id="sparkCurrent" height="40"></canvas>
+        <div class="trend-line" id="currentTrend">&mdash;</div>
+      </div>
+
+      <!-- Status Card -->
+      <div class="card card-status-col" id="cardStatus">
+        <div class="card-shine"></div>
+        <div class="card-head">
+          <div class="card-icon icon-green">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M8 12l3 3 5-5" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="card-label">SYSTEM STATUS</span>
+        </div>
+        <div class="orb-row">
+          <div class="sys-orb" id="sysOrb"></div>
+          <span class="sys-text" id="sysText">&mdash;</span>
+        </div>
+        <div class="sys-stats">
+          <div class="ss">
+            <span class="ss-lbl">Uptime</span>
+            <span class="ss-val" id="uptimeVal">00:00:00</span>
+          </div>
+          <div class="ss">
+            <span class="ss-lbl">Polls</span>
+            <span class="ss-val" id="pollsVal">0</span>
+          </div>
+          <div class="ss">
+            <span class="ss-lbl">Errors</span>
+            <span class="ss-val" id="errorsVal">0</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ─── CHART ────────────────────────── -->
+    <section class="chart-section">
+      <div class="chart-card">
+        <div class="chart-head">
+          <div>
+            <p class="chart-title">Telemetry Feed</p>
+            <p class="chart-sub">Live dual-parameter stream &mdash; last 30 samples</p>
+          </div>
+          <div class="legend">
+            <div class="legend-item"><span class="l-dot l-cyan"></span>Temperature (°C)</div>
+            <div class="legend-item"><span class="l-dot l-purple"></span>Current (A)</div>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── FOOTER ───────────────────────── -->
+    <footer class="footer">
+      <span>Smart Energy Monitor v2.0 &mdash; ESP32 Telemetry Node</span>
+      <span>Built with precision &copy; 2025</span>
+    </footer>
+
+  </div><!-- /dashboard -->
+
+  <!-- script.js loaded last so all DOM elements exist -->
+  <script src="script.js"></script>
+</body>
+</html>
